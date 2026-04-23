@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Webapp</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="Webapp.css" rel="stylesheet">
+</head>
+<body>
+    <div class="page-shell">
+        <section class="hero-card">
+            <a class="back-link" id="backLink" href="index.html">&larr; Back to previous page</a>
+            <p class="eyebrow">Interactive Web App</p>
+            <h1>Magnolia Mini Golf</h1>
+            <p class="hero-copy">Play three holes with increasing difficulty. Aim with the arrow keys, then time your shot by locking in power and accuracy with the space bar or a tap on the game panel.</p>
+        </section>
+
+        <section class="game-layout">
+            <div class="playfield-card" id="gamePanel" tabindex="0" aria-label="Mini golf game area">
+                <canvas id="gameCanvas" width="900" height="600"></canvas>
+            </div>
+
+            <div class="hud-stack">
+                <div class="hud-card">
+                    <div class="score-grid">
+                        <div class="stat-tile">
+                            <div class="stat-label">Hole</div>
+                            <div class="stat-value" id="holeValue">1 / 3</div>
+                        </div>
+                        <div class="stat-tile">
+                            <div class="stat-label">Par</div>
+                            <div class="stat-value" id="parValue">2</div>
+                        </div>
+                        <div class="stat-tile">
+                            <div class="stat-label">Strokes</div>
+                            <div class="stat-value" id="strokesValue">0</div>
+                        </div>
+                        <div class="stat-tile">
+                            <div class="stat-label">Total</div>
+                            <div class="stat-value" id="totalValue">0</div>
+                        </div>
+                    </div>
+
+                    <div class="status-pill mb-4" id="statusText">Use the arrow keys to line up your first putt.</div>
+
+                    <div>
+                        <div class="meter-section-title">Shot Controls</div>
+                        <div class="meter-grid">
+                            <div class="meter-card">
+                                <div class="meter-label">Power</div>
+                                <div class="meter-track">
+                                    <div class="meter-fill power"></div>
+                                    <div class="meter-marker" id="powerMarker"></div>
+                                </div>
+                                <div class="meter-value" id="powerValue">0%</div>
+                            </div>
+                            <div class="meter-card">
+                                <div class="meter-label">Accuracy</div>
+                                <div class="meter-track">
+                                    <div class="meter-fill accuracy"></div>
+                                    <div class="sweet-spot-band"></div>
+                                    <div class="meter-marker" id="accuracyMarker"></div>
+                                </div>
+                                <div class="meter-value" id="accuracyValue">0%</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="btn-theme mt-4" id="actionButton" type="button">Lock Power / Accuracy</button>
+                </div>
+
+                <div class="instructions-card">
+                    <h2>How To Play</h2>
+                    <ol class="instruction-list">
+                        <li>Use the left and right arrow keys to rotate your aim line before each shot.</li>
+                        <li>Press `Space` or tap the gold button to start the shot meter.</li>
+                        <li>Press again to lock power, then press once more to lock accuracy.</li>
+                        <li>A centered accuracy result keeps the ball on line. Off-center results slice the shot left or right.</li>
+                        <li>Finish all three holes in as few strokes as possible.</li>
+                    </ol>
+                    <p class="touch-note">On phones or tablets, tap the game area or button to advance the meter stages.</p>
+                </div>
+            </div>
+        </section>
+
+        <p class="footer-note">Tip: click inside the game panel once if your arrow keys are scrolling the page instead of aiming.</p>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gamePanel = document.getElementById('gamePanel');
+        const actionButton = document.getElementById('actionButton');
+        const backLink = document.getElementById('backLink');
+
+        const holeValue = document.getElementById('holeValue');
+        const parValue = document.getElementById('parValue');
+        const strokesValue = document.getElementById('strokesValue');
+        const totalValue = document.getElementById('totalValue');
+        const statusText = document.getElementById('statusText');
+        const powerMarker = document.getElementById('powerMarker');
+        const accuracyMarker = document.getElementById('accuracyMarker');
+        const powerValue = document.getElementById('powerValue');
+        const accuracyValue = document.getElementById('accuracyValue');
+        const powerFill = document.querySelector('.meter-fill.power');
+        const accuracyFill = document.querySelector('.meter-fill.accuracy');
+
+        backLink.addEventListener('click', event => {
+            if (window.history.length > 1) {
+                event.preventDefault();
+                window.history.back();
+            }
+        });
+
+        const holes = [
+            {
+                par: 2,
+                start: { x: 120, y: 300 },
+                cup: { x: 765, y: 300, r: 15 },
+                walls: [
+                    { x: 0, y: 0, w: 900, h: 34 },
+                    { x: 0, y: 566, w: 900, h: 34 },
+                    { x: 0, y: 0, w: 34, h: 600 },
+                    { x: 866, y: 0, w: 34, h: 600 },
+                    { x: 360, y: 180, w: 30, h: 240 }
+                ],
+                sand: [
+                    { x: 500, y: 235, w: 90, h: 130 }
+                ],
+                decorations: [
+                    { x: 230, y: 130, r: 34 },
+                    { x: 650, y: 470, r: 42 }
+                ]
+            },
+            {
+                par: 3,
+                start: { x: 125, y: 495 },
+                cup: { x: 770, y: 115, r: 15 },
+                walls: [
+                    { x: 0, y: 0, w: 900, h: 34 },
+                    { x: 0, y: 566, w: 900, h: 34 },
+                    { x: 0, y: 0, w: 34, h: 600 },
+                    { x: 866, y: 0, w: 34, h: 600 },
+                    { x: 220, y: 370, w: 430, h: 26 },
+                    { x: 600, y: 190, w: 26, h: 206 },
+                    { x: 340, y: 130, w: 26, h: 180 }
+                ],
+                sand: [
+                    { x: 130, y: 175, w: 110, h: 90 },
+                    { x: 680, y: 320, w: 110, h: 95 }
+                ],
+                decorations: [
+                    { x: 180, y: 95, r: 28 },
+                    { x: 710, y: 500, r: 38 }
+                ]
+            },
+            {
+                par: 4,
+                start: { x: 110, y: 505 },
+                cup: { x: 785, y: 98, r: 15 },
+                walls: [
+                    { x: 0, y: 0, w: 900, h: 34 },
+                    { x: 0, y: 566, w: 900, h: 34 },
+                    { x: 0, y: 0, w: 34, h: 600 },
+                    { x: 866, y: 0, w: 34, h: 600 },
+                    { x: 180, y: 415, w: 300, h: 24 },
+                    { x: 454, y: 415, w: 24, h: 100 },
+                    { x: 270, y: 210, w: 24, h: 205 },
+                    { x: 270, y: 210, w: 255, h: 24 },
+                    { x: 525, y: 120, w: 24, h: 114 },
+                    { x: 620, y: 120, w: 24, h: 240 },
+                    { x: 620, y: 336, w: 165, h: 24 }
+                ],
+                sand: [
+                    { x: 108, y: 95, w: 115, h: 110 },
+                    { x: 470, y: 255, w: 100, h: 90 },
+                    { x: 715, y: 440, w: 92, h: 78 }
+                ],
+                decorations: [
+                    { x: 795, y: 510, r: 42 },
+                    { x: 390, y: 90, r: 30 }
+                ]
+            }
+        ];
+
+        const game = {
+            currentHole: 0,
+            strokes: 0,
+            totalStrokes: 0,
+            ball: { x: 0, y: 0, vx: 0, vy: 0, r: 11, moving: false },
+            aimAngle: -0.25,
+            meterPhase: 'ready',
+            meterDirection: 1,
+            powerTick: 0,
+            accuracyTick: 0.5,
+            lockedPower: 0,
+            lockedAccuracy: 0.5,
+            holeComplete: false,
+            gameComplete: false,
+            canAdvance: false
+        };
+
+        function resetBallPosition() {
+            const hole = holes[game.currentHole];
+            game.ball.x = hole.start.x;
+            game.ball.y = hole.start.y;
+            game.ball.vx = 0;
+            game.ball.vy = 0;
+            game.ball.moving = false;
+            game.aimAngle = angleToCup();
+        }
+
+        function angleToCup() {
+            const hole = holes[game.currentHole];
+            return Math.atan2(hole.cup.y - game.ball.y, hole.cup.x - game.ball.x);
+        }
+
+        function loadHole(index) {
+            game.currentHole = index;
+            game.strokes = 0;
+            game.holeComplete = false;
+            game.canAdvance = false;
+            game.meterPhase = 'ready';
+            game.powerTick = 0;
+            game.accuracyTick = 0.5;
+            game.lockedPower = 0;
+            game.lockedAccuracy = 0.5;
+            resetBallPosition();
+            updateHud();
+            setStatus('Use the arrow keys to aim, then press Space or tap the button to start your shot.');
+        }
+
+        function updateHud() {
+            holeValue.textContent = game.gameComplete ? 'Done' : `${game.currentHole + 1} / ${holes.length}`;
+            parValue.textContent = holes[Math.min(game.currentHole, holes.length - 1)].par;
+            strokesValue.textContent = game.strokes;
+            totalValue.textContent = game.totalStrokes;
+            powerMarker.style.bottom = `${game.powerTick * 100}%`;
+            accuracyMarker.style.bottom = `${game.accuracyTick * 100}%`;
+            powerFill.style.height = `${Math.max(game.powerTick, 0.02) * 100}%`;
+            accuracyFill.style.height = '100%';
+            powerValue.textContent = `${Math.round(game.lockedPower * 100)}%`;
+            const accuracyPercent = Math.round((1 - Math.abs(game.lockedAccuracy - 0.5) / 0.5) * 100);
+            accuracyValue.textContent = `${accuracyPercent}%`;
+        }
+
+        function setStatus(message) {
+            statusText.textContent = message;
+        }
+
+        function getPowerScale(powerValue) {
+            return 0.08 + Math.pow(powerValue, 1.85) * 0.92;
+        }
+
+        function activateShotControl() {
+            if (game.gameComplete) {
+                restartGame();
+                return;
+            }
+
+            if (game.ball.moving) {
+                return;
+            }
+
+            if (game.canAdvance) {
+                advanceHole();
+                return;
+            }
+
+            if (game.meterPhase === 'ready') {
+                game.meterPhase = 'power';
+                setStatus('Lock in your power now.');
+            } else if (game.meterPhase === 'power') {
+                game.lockedPower = game.powerTick;
+                game.meterPhase = 'accuracy';
+                setStatus('Now lock in your accuracy.');
+            } else if (game.meterPhase === 'accuracy') {
+                game.lockedAccuracy = game.accuracyTick;
+                shootBall();
+            }
+
+            updateHud();
+        }
+
+        function shootBall() {
+            const powerScale = getPowerScale(game.lockedPower);
+            const basePower = 1.1 + powerScale * 11.2;
+            const accuracyOffset = (game.lockedAccuracy - 0.5) * 1.08;
+            const finalAngle = game.aimAngle + accuracyOffset;
+
+            game.ball.vx = Math.cos(finalAngle) * basePower;
+            game.ball.vy = Math.sin(finalAngle) * basePower;
+            game.ball.moving = true;
+            game.strokes += 1;
+            game.totalStrokes += 1;
+            game.meterPhase = 'rolling';
+            setStatus('The ball is rolling...');
+            updateHud();
+        }
+
+        function advanceHole() {
+            if (game.currentHole < holes.length - 1) {
+                loadHole(game.currentHole + 1);
+            } else {
+                game.gameComplete = true;
+                game.canAdvance = false;
+                game.meterPhase = 'finished';
+                setStatus(`Round complete in ${game.totalStrokes} strokes. Press the button or Space to play again.`);
+                updateHud();
+            }
+        }
+
+        function restartGame() {
+            game.totalStrokes = 0;
+            game.gameComplete = false;
+            loadHole(0);
+        }
+
+        function finishHole() {
+            game.ball.vx = 0;
+            game.ball.vy = 0;
+            game.ball.moving = false;
+            game.holeComplete = true;
+            game.canAdvance = true;
+            game.meterPhase = 'ready';
+
+            const par = holes[game.currentHole].par;
+            const scoreToPar = game.strokes - par;
+            let scoreText = 'on par';
+            if (scoreToPar === -2) scoreText = 'with an eagle';
+            if (scoreToPar === -1) scoreText = 'with a birdie';
+            if (scoreToPar === 1) scoreText = 'with a bogey';
+            if (scoreToPar >= 2) scoreText = `${scoreToPar} over par`;
+
+            setStatus(`Hole ${game.currentHole + 1} complete ${scoreText}. Press the button or Space for the next hole.`);
+            updateHud();
+        }
+
+        function circleRectCollision(circle, rect) {
+            const nearestX = Math.max(rect.x, Math.min(circle.x, rect.x + rect.w));
+            const nearestY = Math.max(rect.y, Math.min(circle.y, rect.y + rect.h));
+            const dx = circle.x - nearestX;
+            const dy = circle.y - nearestY;
+            return (dx * dx + dy * dy) < circle.r * circle.r;
+        }
+
+        function resolveWallCollision(rect) {
+            const ball = game.ball;
+            const nearestX = Math.max(rect.x, Math.min(ball.x, rect.x + rect.w));
+            const nearestY = Math.max(rect.y, Math.min(ball.y, rect.y + rect.h));
+            const dx = ball.x - nearestX;
+            const dy = ball.y - nearestY;
+            const distanceSquared = dx * dx + dy * dy;
+
+            if (distanceSquared >= ball.r * ball.r) {
+                return;
+            }
+
+            const overlapX = ball.r - Math.abs(dx);
+            const overlapY = ball.r - Math.abs(dy);
+
+            if (overlapX < overlapY) {
+                if (dx > 0) {
+                    ball.x += overlapX;
+                } else {
+                    ball.x -= overlapX;
+                }
+                ball.vx *= -0.84;
+                ball.vy *= 0.96;
+            } else {
+                if (dy > 0) {
+                    ball.y += overlapY;
+                } else {
+                    ball.y -= overlapY;
+                }
+                ball.vy *= -0.84;
+                ball.vx *= 0.96;
+            }
+        }
+
+        function updateMeters() {
+            const speed = 0.018;
+
+            if (game.meterPhase === 'power') {
+                game.powerTick += speed * game.meterDirection;
+                if (game.powerTick >= 1) {
+                    game.powerTick = 1;
+                    game.meterDirection = -1;
+                } else if (game.powerTick <= 0) {
+                    game.powerTick = 0;
+                    game.meterDirection = 1;
+                }
+            } else if (game.meterPhase === 'accuracy') {
+                game.accuracyTick += speed * 1.18 * game.meterDirection;
+                if (game.accuracyTick >= 1) {
+                    game.accuracyTick = 1;
+                    game.meterDirection = -1;
+                } else if (game.accuracyTick <= 0) {
+                    game.accuracyTick = 0;
+                    game.meterDirection = 1;
+                }
+            } else if (game.meterPhase === 'ready') {
+                game.powerTick = 0;
+                game.accuracyTick = 0.5;
+                game.meterDirection = 1;
+            }
+
+            updateHud();
+        }
+
+        function updateBall() {
+            if (!game.ball.moving) {
+                return;
+            }
+
+            const ball = game.ball;
+            const hole = holes[game.currentHole];
+
+            ball.x += ball.vx;
+            ball.y += ball.vy;
+
+            let friction = 0.985;
+            for (const bunker of hole.sand) {
+                if (circleRectCollision(ball, bunker)) {
+                    friction = 0.955;
+                    break;
+                }
+            }
+
+            ball.vx *= friction;
+            ball.vy *= friction;
+
+            for (const wall of hole.walls) {
+                resolveWallCollision(wall);
+            }
+
+            const dx = ball.x - hole.cup.x;
+            const dy = ball.y - hole.cup.y;
+            const cupDistance = Math.sqrt(dx * dx + dy * dy);
+            const speed = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
+
+            if (cupDistance < hole.cup.r && speed < 3.1) {
+                finishHole();
+                return;
+            }
+
+            if (speed < 0.08) {
+                ball.vx = 0;
+                ball.vy = 0;
+                ball.moving = false;
+                game.meterPhase = 'ready';
+                setStatus('Ball stopped. Adjust your aim and take the next shot.');
+                updateHud();
+            }
+        }
+
+        function drawCourse() {
+            const hole = holes[game.currentHole];
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#3a7a3b';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = 'rgba(13, 38, 16, 0.26)';
+            hole.decorations.forEach(tree => {
+                ctx.beginPath();
+                ctx.arc(tree.x, tree.y, tree.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.fillStyle = 'rgba(219, 195, 135, 0.95)';
+            hole.sand.forEach(bunker => {
+                roundRect(ctx, bunker.x, bunker.y, bunker.w, bunker.h, 20);
+                ctx.fill();
+            });
+
+            ctx.fillStyle = '#193719';
+            hole.walls.forEach(wall => {
+                roundRect(ctx, wall.x, wall.y, wall.w, wall.h, 10);
+                ctx.fill();
+            });
+
+            ctx.fillStyle = '#0f1411';
+            ctx.beginPath();
+            ctx.arc(hole.cup.x, hole.cup.y, hole.cup.r, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(hole.cup.x, hole.cup.y);
+            ctx.lineTo(hole.cup.x, hole.cup.y - 55);
+            ctx.stroke();
+
+            ctx.fillStyle = '#f6dd9a';
+            ctx.beginPath();
+            ctx.moveTo(hole.cup.x, hole.cup.y - 55);
+            ctx.lineTo(hole.cup.x + 28, hole.cup.y - 42);
+            ctx.lineTo(hole.cup.x, hole.cup.y - 28);
+            ctx.closePath();
+            ctx.fill();
+
+            if (!game.ball.moving && !game.holeComplete && !game.gameComplete) {
+                const previewPower = getPowerScale(game.powerTick);
+                const lineLength = 55 + previewPower * 120;
+                const endX = game.ball.x + Math.cos(game.aimAngle) * lineLength;
+                const endY = game.ball.y + Math.sin(game.aimAngle) * lineLength;
+
+                ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([10, 7]);
+                ctx.beginPath();
+                ctx.moveTo(game.ball.x, game.ball.y);
+                ctx.lineTo(endX, endY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(game.ball.x, game.ball.y, game.ball.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#d9d9d9';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            if (game.gameComplete) {
+                ctx.fillStyle = 'rgba(9, 16, 11, 0.72)';
+                roundRect(ctx, 150, 185, 600, 210, 28);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.font = '700 42px Roboto';
+                ctx.fillText('Round Complete', canvas.width / 2, 255);
+                ctx.font = '500 28px Roboto';
+                ctx.fillText(`Total strokes: ${game.totalStrokes}`, canvas.width / 2, 305);
+                ctx.font = '500 20px Roboto';
+                ctx.fillText('Press Space or tap the button to play again.', canvas.width / 2, 348);
+                ctx.textAlign = 'start';
+            }
+        }
+
+        function roundRect(context, x, y, width, height, radius) {
+            context.beginPath();
+            context.moveTo(x + radius, y);
+            context.lineTo(x + width - radius, y);
+            context.quadraticCurveTo(x + width, y, x + width, y + radius);
+            context.lineTo(x + width, y + height - radius);
+            context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            context.lineTo(x + radius, y + height);
+            context.quadraticCurveTo(x, y + height, x, y + height - radius);
+            context.lineTo(x, y + radius);
+            context.quadraticCurveTo(x, y, x + radius, y);
+            context.closePath();
+        }
+
+        function loop() {
+            updateMeters();
+            updateBall();
+            drawCourse();
+            requestAnimationFrame(loop);
+        }
+
+        document.addEventListener('keydown', event => {
+            if (
+                event.code === 'ArrowLeft' ||
+                event.code === 'ArrowRight' ||
+                event.code === 'ArrowUp' ||
+                event.code === 'ArrowDown' ||
+                event.code === 'Space'
+            ) {
+                event.preventDefault();
+            }
+
+            if (game.ball.moving || game.canAdvance || game.gameComplete) {
+                if (event.code === 'Space') {
+                    activateShotControl();
+                }
+                return;
+            }
+
+            if (event.code === 'ArrowLeft') {
+                game.aimAngle -= 0.08;
+            } else if (event.code === 'ArrowRight') {
+                game.aimAngle += 0.08;
+            } else if (event.code === 'ArrowUp') {
+                game.aimAngle -= 0.08;
+            } else if (event.code === 'ArrowDown') {
+                game.aimAngle += 0.08;
+            } else if (event.code === 'Space') {
+                activateShotControl();
+            }
+        });
+
+        actionButton.addEventListener('click', activateShotControl);
+        gamePanel.addEventListener('click', () => {
+            gamePanel.focus();
+            activateShotControl();
+        });
+
+        gamePanel.addEventListener('touchstart', () => {
+            gamePanel.focus();
+        }, { passive: true });
+
+        loadHole(0);
+        loop();
+    </script>
+</body>
+</html>

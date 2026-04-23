@@ -1,0 +1,129 @@
+:root {
+    --theme-dark: #0b1220;
+    --theme-primary: #0d6efd;
+    --theme-primary-deep: #084298;
+    --theme-soft: #eaf2ff;
+    --theme-border: #d8e1ee;
+    --theme-page: #f3f7fc;
+    --theme-text: #213040;
+    --theme-muted: #6c757d;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: 'Roboto', sans-serif;
+    color: var(--theme-text);
+    background:
+        radial-gradient(circle at top right, rgba(13, 110, 253, 0.12), transparent 25%),
+        linear-gradient(180deg, #fbfdff 0%, var(--theme-page) 100%);
+}
+
+.site-nav {
+    background: rgba(11, 18, 32, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.navbar-brand,
+.nav-link {
+    color: rgba(255, 255, 255, 0.9) !important;
+}
+
+.navbar-toggler-icon {
+    filter: invert(1);
+}
+
+.nav-link:hover,
+.nav-link:focus {
+    color: #ffffff !important;
+}
+
+.intro {
+    padding: 7rem 0 4rem;
+}
+
+.intro-name {
+    font-size: clamp(3rem, 7vw, 5.5rem);
+    font-weight: 900;
+    line-height: 0.95;
+    color: var(--theme-dark);
+}
+
+.contact-line {
+    font-size: 1rem;
+    color: var(--theme-muted);
+}
+
+.contact-line a {
+    color: var(--theme-primary-deep);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.contact-line a:hover {
+    text-decoration: underline;
+}
+
+.lead-copy {
+    max-width: 840px;
+    font-size: 1.15rem;
+    line-height: 1.8;
+}
+
+.section-block {
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid var(--theme-border);
+    border-radius: 1.25rem;
+    padding: 2rem;
+    box-shadow: 0 1rem 2.5rem rgba(11, 18, 32, 0.06);
+}
+
+.section-title {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-weight: 700;
+    color: var(--theme-primary);
+    margin-bottom: 1rem;
+}
+
+.divider {
+    height: 1px;
+    background: linear-gradient(90deg, var(--theme-primary), transparent);
+    margin: 2.5rem 0;
+    opacity: 0.35;
+}
+
+.resume-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--theme-primary);
+    color: #fff;
+    border-radius: 999px;
+    padding: 0.8rem 1.2rem;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.resume-link:hover {
+    background: var(--theme-primary-deep);
+    color: #fff;
+}
+
+.section-anchor {
+    scroll-margin-top: 6rem;
+}
+
+@media (max-width: 991.98px) {
+    .intro {
+        padding-top: 6rem;
+    }
+
+    .section-block {
+        padding: 1.5rem;
+    }
+}
